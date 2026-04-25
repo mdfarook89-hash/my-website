@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>POS Billing</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+  <script src="auth.js" defer></script>
+  <script src="db.js" defer></script>
+</head>
+<body>
+  <nav>
+    <a href="index.html">POS</a> |
+    <a href="inventory.html">Inventory</a> |
+    <a href="sales.html">Sales</a> |
+    <a href="purchases.html">Purchases</a> |
+    <a href="report.html">Report</a> |
+    <button onclick="logout()">Logout</button>
+  </nav>
+  <h1>Point‑of‑Sale Billing</h1>
+  <section id="inventory-section">
+    <h2>Products</h2>
+    <table id="product-table">
+      <thead>
+        <tr><th>SKU</th><th>Name</th><th>Price</th><th>Stock</th><th>Qty</th><th>Action</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+  <section id="cart-section">
+    <h2>Cart</h2>
+    <table id="cart-table">
+      <thead>
+        <tr><th>Name</th><th>Qty</th><th>Price</th><th>Total</th><th>Remove</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <p id="total-amount">Total: $0.00</p>
+    <button id="checkout-btn">Checkout</button>
+  </section>
+  <script>
+    // UI handling – will use functions defined in db.js
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initDatabase();
+      requireAuth();
+      await loadProducts();
+      setupCart();
+    });
+
+    async function loadProducts() {
+      const rows = await getAllProducts();
+      const tbody = document.querySelector('#product-table tbody');
+      tbody.innerHTML = '';
+      rows.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${row.sku}</td>
+          <td>${row.name}</td>
+          <td>$${row.price.toFixed(2)}</td>
+          <td>${row.stock}</td>
+          <td><input type="number" min="1" max="${row.stock}" value="1" style="width:60px"/></td>
+          <td><button>Add</button></td>
+        `;
+        const qtyInput = tr.querySelector('input');
+        const addBtn = tr.querySelector('button');
+        addBtn.addEventListener('click', async () => {
+          const qty = parseInt(qtyInput.value, 10);
+          if (qty > 0 && qty <= row.stock) {
+            await addToCart(row.id, qty);
+            await loadProducts();
+            await renderCart();
+          }
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function renderCart() {
+      const cartRows = await getCartItems();
+      const tbody = document.querySelector('#cart-table tbody');
+      tbody.innerHTML = '';
+      let total = 0;
+      cartRows.forEach(item => {
+        const lineTotal = item.price * item.qty;
+        total += lineTotal;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${item.name}</td>
+          <td>${item.qty}</td>
+          <td>$${item.price.toFixed(2)}</td>
+          <td>$${lineTotal.toFixed(2)}</td>
+          <td><button>Remove</button></td>
+        `;
+        tr.querySelector('button').addEventListener('click', async () => {
+          await removeFromCart(item.id);
+          await loadProducts();
+          await renderCart();
+        });
+        tbody.appendChild(tr);
+      });
+      document.getElementById('total-amount').textContent = `Total: $${total.toFixed(2)}`;
+    }
+
+    function setupCart() {
+      document.getElementById('checkout-btn').addEventListener('click', async () => {
+        await checkout();
+        await loadProducts();
+        await renderCart();
+        alert('Sale completed!');
+      });
+      renderCart();
+    }
+  </script>
+</body>
+</html>

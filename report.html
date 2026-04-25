@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>POS Reporting</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="auth.js" defer></script>
+  <script src="db.js" defer></script>
+</head>
+<body>
+  <nav>
+    <a href="index.html">POS</a> |
+    <a href="inventory.html">Inventory</a> |
+    <a href="sales.html">Sales</a> |
+    <a href="purchases.html">Purchases</a> |
+    <a href="report.html">Report</a> |
+    <button onclick="logout()">Logout</button>
+  </nav>
+  <h1>Reporting Dashboard</h1>
+  <section id="filter-section">
+    <label>From: <input type="date" id="start-date"></label>
+    <label>To: <input type="date" id="end-date"></label>
+    <button id="apply-filter">Apply</button>
+  </section>
+  <section>
+    <h2>Sales Revenue Over Time</h2>
+    <canvas id="sales-chart" width="800" height="400"></canvas>
+  </section>
+  <section>
+    <h2>Purchase Cost Over Time</h2>
+    <canvas id="purchases-chart" width="800" height="400"></canvas>
+  </section>
+  <section>
+    <h2>Current Stock Value</h2>
+    <canvas id="stock-chart" width="800" height="400"></canvas>
+  </section>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initDatabase();
+      requireAuth();
+      document.getElementById('apply-filter').addEventListener('click', renderAll);
+      // Default view: last 30 days
+      const today = new Date().toISOString().split('T')[0];
+      const past = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      document.getElementById('end-date').value = today;
+      document.getElementById('start-date').value = past;
+      await renderAll();
+    });
+
+    async function renderAll() {
+      const start = document.getElementById('start-date').value;
+      const end = document.getElementById('end-date').value;
+      await renderSalesChart(start, end);
+      await renderPurchasesChart(start, end);
+      await renderStockChart();
+    }
+
+    async function renderSalesChart(start, end) {
+      const sales = await getSalesFiltered({ startDate: start, endDate: end });
+      // Aggregate by date
+      const map = {};
+      sales.forEach(s => {
+        const date = s.created_at.split('T')[0];
+        map[date] = (map[date] || 0) + (s.total || 0);
+      });
+      const labels = Object.keys(map).sort();
+      const data = labels.map(l => map[l]);
+      new Chart(document.getElementById('sales-chart'), {
+        type: 'line',
+        data: { labels, datasets: [{ label: 'Revenue', data, borderColor: '#28a745', fill: false }] },
+        options: { responsive: true }
+      });
+    }
+
+    async function renderPurchasesChart(start, end) {
+      const purchases = await getPurchasesFiltered({ startDate: start, endDate: end });
+      const map = {};
+      purchases.forEach(p => {
+        const date = p.purchase_date.split('T')[0];
+        map[date] = (map[date] || 0) + (p.total_cost || 0);
+      });
+      const labels = Object.keys(map).sort();
+      const data = labels.map(l => map[l]);
+      new Chart(document.getElementById('purchases-chart'), {
+        type: 'line',
+        data: { labels, datasets: [{ label: 'Cost', data, borderColor: '#007bff', fill: false }] },
+        options: { responsive: true }
+      });
+    }
+
+    async function renderStockChart() {
+      const products = await getAllProducts();
+      const labels = products.map(p => p.name);
+      const values = products.map(p => p.stock * p.price);
+      new Chart(document.getElementById('stock-chart'), {
+        type: 'bar',
+        data: { labels, datasets: [{ label: 'Stock Value', data: values, backgroundColor: '#ffc107' }] },
+        options: { responsive: true, scales: { y: { beginAtZero: true } } }
+      });
+    }
+  </script>
+</body>
+</html>

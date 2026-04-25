@@ -1,0 +1,50 @@
+body {
+  /* existing styles */
+  font-family: Arial, Helvetica, sans-serif;
+  margin: 20px;
+  background-color: #f9f9f9;
+}
+
+h1, h2 {
+  color: #333;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 20px;
+}
+
+table, th, td {
+  border: 1px solid #ccc;
+}
+
+th, td {
+  padding: 8px;
+  text-align: left;
+}
+
+button {
+  padding: 6px 12px;
+  background-color: #28a745;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+button:hover {
+  background-color: #218838;
+}
+
+nav {
+  margin-bottom: 20px;
+}
+nav a {
+  margin-right: 8px;
+  text-decoration: none;
+  color: #0069d9;
+}
+nav button {
+  background-color: #dc3545;
+  margin-left: 8px;
+}

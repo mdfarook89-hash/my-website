@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Inventory Management</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+  <script src="auth.js" defer></script>
+  <script src="db.js" defer></script>
+</head>
+<body>
+  <nav>
+    <a href="index.html">POS</a> |
+    <a href="inventory.html">Inventory</a> |
+    <a href="sales.html">Sales</a> |
+    <a href="purchases.html">Purchases</a> |
+    <a href="report.html">Report</a> |
+    <button onclick="logout()">Logout</button>
+  </nav>
+  <h1>Inventory Management</h1>
+  <section id="add-section">
+    <h2>Add New Product</h2>
+    <form id="add-form">
+      <label>SKU: <input type="text" id="sku" required /></label><br/>
+      <label>Name: <input type="text" id="name" required /></label><br/>
+      <label>Price: <input type="number" step="0.01" id="price" required /></label><br/>
+      <label>Stock: <input type="number" id="stock" required /></label><br/>
+      <button type="submit">Add Product</button>
+    </form>
+  </section>
+  <section id="list-section">
+    <h2>Current Products</h2>
+    <table id="product-table">
+      <thead>
+        <tr><th>SKU</th><th>Name</th><th>Price</th><th>Stock</th><th>Actions</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initDatabase();
+      requireAuth();
+      await loadProducts();
+      document.getElementById('add-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const sku = document.getElementById('sku').value.trim();
+        const name = document.getElementById('name').value.trim();
+        const price = parseFloat(document.getElementById('price').value);
+        const stock = parseInt(document.getElementById('stock').value, 10);
+        await addProduct({ sku, name, price, stock });
+        e.target.reset();
+        await loadProducts();
+      });
+    });
+
+    async function loadProducts() {
+      const rows = await getAllProducts();
+      const tbody = document.querySelector('#product-table tbody');
+      tbody.innerHTML = '';
+      rows.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${row.sku}</td>
+          <td>${row.name}</td>
+          <td>$${row.price.toFixed(2)}</td>
+          <td>${row.stock}</td>
+          <td>
+            <button class="edit">Edit</button>
+            <button class="del">Delete</button>
+          </td>
+        `;
+        tr.querySelector('.del').addEventListener('click', async () => {
+          if (confirm('Delete this product?')) {
+            await deleteProduct(row.id);
+            await loadProducts();
+          }
+        });
+        // Edit handling (simple prompt‑based for brevity)
+        tr.querySelector('.edit').addEventListener('click', async () => {
+          const newName = prompt('Name', row.name);
+          const newPrice = prompt('Price', row.price);
+          const newStock = prompt('Stock', row.stock);
+          if (newName !== null && newPrice !== null && newStock !== null) {
+            await updateProduct(row.id, {
+              sku: row.sku,
+              name: newName,
+              price: parseFloat(newPrice),
+              stock: parseInt(newStock, 10)
+            });
+            await loadProducts();
+          }
+        });
+        tbody.appendChild(tr);
+      });
+    }
+  </script>
+</body>
+</html>

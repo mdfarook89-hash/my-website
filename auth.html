@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Login – POS</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+  <script src="db.js" defer></script>
+  <script src="auth.js" defer></script>
+</head>
+<body>
+  <h1>Login</h1>
+  <form id="login-form">
+    <label>Username: <input type="text" id="username" required /></label><br/>
+    <label>Password: <input type="password" id="password" required /></label><br/>
+    <button type="submit">Login</button>
+  </form>
+  <p>Don't have an account? <a href="#" id="show-register">Register</a></p>
+  <div id="register-section" style="display:none; margin-top:20px;">
+    <h2>Register</h2>
+    <form id="register-form">
+      <label>Username: <input type="text" id="reg-username" required /></label><br/>
+      <label>Password: <input type="password" id="reg-password" required /></label><br/>
+      <button type="submit">Create Account</button>
+    </form>
+  </div>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initDatabase(); // ensure db exists
+      const urlParams = new URLSearchParams(window.location.search);
+      const redirect = urlParams.get('redirect') || 'index.html';
+
+      document.getElementById('login-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+        const ok = await login(username, password);
+        if (ok) {
+          window.location.href = redirect;
+        } else {
+          alert('Invalid credentials');
+        }
+      });
+
+      document.getElementById('show-register').addEventListener('click', e => {
+        e.preventDefault();
+        document.getElementById('register-section').style.display = 'block';
+      });
+
+      document.getElementById('register-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const username = document.getElementById('reg-username').value.trim();
+        const password = document.getElementById('reg-password').value;
+        try {
+          await registerUser(username, password);
+          alert('Account created – you can now log in');
+          document.getElementById('register-section').style.display = 'none';
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+    });
+  </script>
+</body>
+</html>

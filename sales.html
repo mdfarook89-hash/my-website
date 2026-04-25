@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Sales History</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+  <script src="auth.js" defer></script>
+  <script src="db.js" defer></script>
+</head>
+<body>
+  <nav>
+    <a href="index.html">POS</a> |
+    <a href="inventory.html">Inventory</a> |
+    <a href="sales.html">Sales</a> |
+    <a href="purchases.html">Purchases</a> |
+    <a href="report.html">Report</a> |
+    <button onclick="logout()">Logout</button>
+  </nav>
+  <h1>Sales History</h1>
+  <section id="filter-section">
+    <h2>Filter</h2>
+    <label>From: <input type="date" id="start-date"></label>
+    <label>To: <input type="date" id="end-date"></label>
+    <label>Product: <select id="product-filter"><option value="">All</option></select></label>
+    <button id="apply-filter">Apply</button>
+  </section>
+  <table id="sales-table">
+    <thead>
+      <tr><th>ID</th><th>Date</th><th>Total</th><th>Method</th><th>Status</th><th>Actions</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initDatabase();
+      requireAuth();
+      await populateProductFilter();
+      await loadSales();
+      document.getElementById('apply-filter').addEventListener('click', async () => {
+        const start = document.getElementById('start-date').value;
+        const end = document.getElementById('end-date').value;
+        const productId = document.getElementById('product-filter').value;
+        await loadSales(start, end, productId);
+      });
+    });
+
+    async function populateProductFilter() {
+      const products = await getAllProducts();
+      const select = document.getElementById('product-filter');
+      products.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.name;
+        select.appendChild(opt);
+      });
+    }
+
+    async function loadSales(startDate, endDate, productId) {
+      let sales;
+      if (startDate || endDate || productId) {
+        sales = await getSalesFiltered({ startDate, endDate, productId });
+      } else {
+        sales = await getSales();
+      }
+      const tbody = document.querySelector('#sales-table tbody');
+      tbody.innerHTML = '';
+      sales.forEach(sale => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${sale.id}</td>
+          <td>${sale.created_at}</td>
+          <td>$${sale.total?.toFixed(2) ?? '0.00'}</td>
+          <td>${sale.payment_method}</td>
+          <td>${sale.payment_status}</td>
+          <td><button class="edit">Edit</button></td>
+        `;
+        tr.querySelector('.edit').addEventListener('click', async () => {
+          const method = prompt('Payment method', sale.payment_method);
+          const status = prompt('Payment status (paid/pending)', sale.payment_status);
+          if (method !== null && status !== null) {
+            await updateSalePayment(sale.id, method, status);
+            await loadSales();
+          }
+        });
+        tbody.appendChild(tr);
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Purchase History</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+  <script src="auth.js" defer></script>
+  <script src="db.js" defer></script>
+</head>
+<body>
+  <nav>
+    <a href="index.html">POS</a> |
+    <a href="inventory.html">Inventory</a> |
+    <a href="sales.html">Sales</a> |
+    <a href="purchases.html">Purchases</a> |
+    <a href="report.html">Report</a> |
+    <button onclick="logout()">Logout</button>
+  </nav>
+  <h1>Purchase History</h1>
+  <section id="filter-section">
+    <h2>Filter</h2>
+    <label>From: <input type="date" id="start-date"></label>
+    <label>To: <input type="date" id="end-date"></label>
+    <label>Product: <select id="product-filter"><option value="">All</option></select></label>
+    <button id="apply-filter">Apply</button>
+  </section>
+  <section id="add-section">
+    <h2>Add Purchase (Stock Replenishment)</h2>
+    <form id="purchase-form">
+      <label>Product ID: <input type="number" id="product-id" required /></label><br/>
+      <label>Qty: <input type="number" id="qty" required /></label><br/>
+      <label>Unit Cost: <input type="number" step="0.01" id="unit-cost" required /></label><br/>
+      <label>Supplier: <input type="text" id="supplier" /></label><br/>
+      <label>Method: <input type="text" id="method" value="cash" /></label><br/>
+      <label>Status: <input type="text" id="status" value="paid" /></label><br/>
+      <button type="submit">Record Purchase</button>
+    </form>
+  </section>
+  <section id="list-section">
+    <h2>All Purchases</h2>
+    <table id="purchase-table">
+      <thead>
+        <tr><th>ID</th><th>Date</th><th>Product</th><th>SKU</th><th>Qty</th><th>Unit Cost</th><th>Total</th><th>Supplier</th><th>Method</th><th>Status</th><th>Actions</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initDatabase();
+      requireAuth();
+      await populateProductFilter();
+      await loadPurchases();
+      document.getElementById('purchase-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const productId = parseInt(document.getElementById('product-id').value, 10);
+        const qty = parseInt(document.getElementById('qty').value, 10);
+        const unitCost = parseFloat(document.getElementById('unit-cost').value);
+        const supplier = document.getElementById('supplier').value.trim();
+        const method = document.getElementById('method').value.trim();
+        const status = document.getElementById('status').value.trim();
+        await addPurchase({ productId, qty, unitCost, supplier, paymentMethod: method, paymentStatus: status });
+        e.target.reset();
+        await loadPurchases();
+      });
+      document.getElementById('apply-filter').addEventListener('click', async () => {
+        const start = document.getElementById('start-date').value;
+        const end = document.getElementById('end-date').value;
+        const productId = document.getElementById('product-filter').value;
+        await loadPurchases(start, end, productId);
+      });
+    });
+
+    async function populateProductFilter() {
+      const products = await getAllProducts();
+      const select = document.getElementById('product-filter');
+      products.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.name;
+        select.appendChild(opt);
+      });
+    }
+
+    async function loadPurchases(startDate, endDate, productId) {
+      let purchases;
+      if (startDate || endDate || productId) {
+        purchases = await getPurchasesFiltered({ startDate, endDate, productId });
+      } else {
+        purchases = await getPurchases();
+      }
+      const tbody = document.querySelector('#purchase-table tbody');
+      tbody.innerHTML = '';
+      purchases.forEach(p => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${p.id}</td>
+          <td>${p.purchase_date}</td>
+          <td>${p.product_name}</td>
+          <td>${p.sku}</td>
+          <td>${p.qty}</td>
+          <td>$${p.unit_cost.toFixed(2)}</td>
+          <td>$${p.total_cost.toFixed(2)}</td>
+          <td>${p.supplier}</td>
+          <td>${p.payment_method}</td>
+          <td>${p.payment_status}</td>
+          <td><button class="edit">Edit</button></td>
+        `;
+        tr.querySelector('.edit').addEventListener('click', async () => {
+          const method = prompt('Payment method', p.payment_method);
+          const status = prompt('Payment status', p.payment_status);
+          if (method !== null && status !== null) {
+            await updatePurchasePayment(p.id, method, status);
+            await loadPurchases();
+          }
+        });
+        tbody.appendChild(tr);
+      });
+    }
+  </script>
+</body>
+</html>
